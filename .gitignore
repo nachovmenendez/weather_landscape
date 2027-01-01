@@ -5,6 +5,7 @@ art
 
 # secrets
 secrets.py
+secrets.h
 
 
 # Byte-compiled / optimized / DLL files
