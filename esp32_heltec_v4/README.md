@@ -16,9 +16,10 @@ Interface Config en 0, Display Config en A.
 
 ## Cargarlo
 
-1. En `weather_landscape_v4/`, copiar `secrets.example.h` como `secrets.h` y poner el WiFi (2,4 GHz).
-2. Abrir `weather_landscape_v4.ino` en Arduino IDE. Placa **ESP32S3 Dev Module**, **USB CDC On Boot: Enabled**, **Partition Scheme: Huge APP**.
-3. Subir. El monitor serie muestra los datos que recibió.
+1. Abrir `weather_landscape_v4.ino` en Arduino IDE. Placa **ESP32S3 Dev Module**, **USB CDC On Boot: Enabled**, **Partition Scheme: Huge APP**.
+2. Subir. La pantalla muestra un QR: se escanea con el celular, se elige la red (2,4 GHz) y se pone la clave. Queda guardada en la placa.
+
+Para cambiar de red, mantener apretado el botón PRG 3 segundos.
 
 Ciudad, frecuencia y festejos se cambian en `config.h`; las medidas del paisaje, en `Medidas` (`landscape.h`).
 
@@ -33,3 +34,5 @@ Ciudad, frecuencia y festejos se cambian en `config.h`; las medidas del paisaje,
 
     g++ -std=c++17 -o /tmp/paisaje esp32_heltec_v4/test/test.cpp
     /tmp/paisaje $(date +%s) 1 < pronostico.json > paisaje.pbm
+
+El generador de QR (`qrcodegen`) es de [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library), licencia MIT.

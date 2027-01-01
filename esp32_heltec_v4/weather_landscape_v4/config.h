@@ -1,4 +1,4 @@
-// Lo que podes cambiar sin tocar el resto. El WiFi va aparte, en secrets.h
+// Lo que podes cambiar sin tocar el resto. El WiFi se configura desde el celular
 #pragma once
 #include "landscape.h"
 

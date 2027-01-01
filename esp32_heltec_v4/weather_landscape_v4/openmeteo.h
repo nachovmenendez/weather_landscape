@@ -5,6 +5,12 @@
 #include <string>
 #include "landscape.h"
 
+// El modelo que Open-Meteo elige solo toma Montevideo como costa: comparado con los aeropuertos
+// en diciembre de 2026 dio 2,8 C de menos por la tarde. ICON, en el mismo punto, casi sin desvio.
+#ifndef MODELO_CLIMA
+#define MODELO_CLIMA "icon_seamless"
+#endif
+
 inline std::string urlOpenMeteo(double lat, double lon) {
   char b[640];
   snprintf(b, sizeof b,
@@ -12,7 +18,7 @@ inline std::string urlOpenMeteo(double lat, double lon) {
     "&current=temperature_2m,cloud_cover,pressure_msl"
     "&hourly=temperature_2m,precipitation,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m"
     "&daily=sunrise,sunset&past_hours=4&forecast_hours=36&forecast_days=3"
-    "&wind_speed_unit=ms&timeformat=unixtime&timezone=auto", lat, lon);
+    "&wind_speed_unit=ms&timeformat=unixtime&timezone=auto&models=" MODELO_CLIMA, lat, lon);
   return b;
 }
 

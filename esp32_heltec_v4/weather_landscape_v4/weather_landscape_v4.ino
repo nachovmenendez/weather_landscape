@@ -3,17 +3,21 @@
 //
 // Arduino IDE: placa "ESP32S3 Dev Module", USB CDC On Boot: Enabled,
 // Partition Scheme: Huge APP. No hace falta instalar librerias.
+// WiFi: la primera vez muestra un QR para configurarlo desde el celular.
+// Para cambiarlo, mantener PRG apretado 3 segundos.
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include "config.h"
 #include "openmeteo.h"
 #include "epd352.h"
-#if __has_include("secrets.h")
+#include "avisos.h"
+#include "wifi_config.h"
+#if __has_include("secrets.h")     // opcional, para no usar el QR mientras se programa
 #include "secrets.h"
-#else
-#error "Falta secrets.h: copia secrets.example.h con ese nombre y pone tu WiFi"
 #endif
+
+#define BOTON_PRG 0
 
 static uint8_t fb[360 * 240 / 8];
 static Pantalla pantalla;
@@ -22,14 +26,11 @@ static Paisaje paisaje(fb, azar);
 
 static uint32_t ultimoOk = 0;      // millis del ultimo dibujo bueno
 static bool huboDibujo = false, avisado = false;
+static Red red;
 
 // Devuelve nullptr si salio bien, o el motivo de la falla
 static const char *traerClima(Pronostico &p, time_t &ahora) {
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_NOMBRE, WIFI_CLAVE);
-  for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED; delay(100))
-    if (millis() - t0 > 20000) return "No pude conectar al WiFi";
-  Serial.printf("WiFi OK, %d dBm\n", WiFi.RSSI());
+  if (!conectar(red)) return "No pude conectar al WiFi";
 
   configTzTime(ZONA_HORARIA, "pool.ntp.org", "time.google.com");
   for (uint32_t t0 = millis(); (ahora = time(nullptr)) < 1750000000; delay(100))
@@ -48,22 +49,42 @@ static const char *traerClima(Pronostico &p, time_t &ahora) {
   return leerOpenMeteo(json, p, ahora) ? nullptr : "No entendi el pronostico";
 }
 
-static void avisar(const char *motivo) {
-  paisaje.limpiar();
-  paisaje.sprite("house", 0, 164, 90);
-  paisaje.texto("Sin datos del clima", 66, 110, 2);
-  paisaje.texto(motivo, 180 - (int)strlen(motivo) * 3, 140);
-  paisaje.texto("Sigo intentando cada 5 minutos", 90, 156);
-  pantalla.mostrar(fb);
+// Muestra el QR hasta tener una red que funcione. Si ya habia una, a los 10 minutos vuelve a esa.
+static void configurarWifi() {
+  const char *nota = nullptr;
+  Red nueva;
+  while (portalWifi(nueva, [&](const char *ap, const char *clave) {
+           dibujarPortal(paisaje, ap, clave, nota);
+           pantalla.mostrar(fb);
+         }, red.nombre.length() ? 600000 : 0)) {
+    if (conectar(nueva)) { red = nueva; guardarRed(red); break; }
+    nota = "No pude entrar a esa red. Revisa la clave.";
+  }
+  huboDibujo = avisado = false;    // en pantalla quedo el QR: hay que volver a dibujar
+}
+
+// Espera atendiendo el boton. Devuelve true si lo mantuvieron apretado 3 segundos
+static bool esperar(uint32_t ms) {
+  for (uint32_t t0 = millis(), suelto = t0; millis() - t0 < ms; delay(20)) {
+    if (digitalRead(BOTON_PRG)) suelto = millis();
+    if (millis() - suelto > 3000) return true;
+  }
+  return false;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1500);
+  pinMode(BOTON_PRG, INPUT_PULLUP);
   pantalla.begin();
+  red = leerRed();
+#ifdef WIFI_NOMBRE
+  if (red.nombre.isEmpty() && strcmp(WIFI_NOMBRE, "TU_WIFI")) red = {WIFI_NOMBRE, WIFI_CLAVE};
+#endif
 }
 
 void loop() {
+  if (red.nombre.isEmpty()) configurarWifi();
   Pronostico p;
   time_t ahora = 0;
   const char *falla = traerClima(p, ahora);
@@ -89,7 +110,11 @@ void loop() {
     Serial.printf("FALLA: %s\n", falla);
     // Un corte corto no borra el paisaje; uno largo si, para no mostrar un clima viejo
     bool viejo = !huboDibujo || millis() - ultimoOk > HORAS_PARA_AVISAR * 3600000UL;
-    if (viejo && !avisado) { avisar(falla); avisado = true; }
+    if (viejo && !avisado) {
+      dibujarFalla(paisaje, falla);
+      pantalla.mostrar(fb);
+      avisado = true;
+    }
   }
-  delay((falla ? MINUTOS_SI_FALLA : MINUTOS_ENTRE_DIBUJOS) * 60000UL);
+  if (esperar((falla ? MINUTOS_SI_FALLA : MINUTOS_ENTRE_DIBUJOS) * 60000UL)) configurarWifi();
 }
